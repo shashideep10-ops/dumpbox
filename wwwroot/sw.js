@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dumpbox-shell-v2';
+const CACHE_NAME = 'dumpbox-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
