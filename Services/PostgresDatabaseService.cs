@@ -17,29 +17,78 @@ public class PostgresDatabaseService : IDatabaseService
     private static string NormalizeConnectionString(string raw)
     {
         var trimmed = raw.Trim();
-        if (trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        // Strip accidental surrounding quotes
+        if ((trimmed.StartsWith('"') && trimmed.EndsWith('"')) ||
+            (trimmed.StartsWith('\'') && trimmed.EndsWith('\'')))
         {
-            var uri = new Uri(trimmed);
-            var userInfo = uri.UserInfo.Split(':', 2);
-            var username = Uri.UnescapeDataString(userInfo[0]);
-            var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
-            var database = uri.AbsolutePath.TrimStart('/');
-            if (string.IsNullOrWhiteSpace(database)) database = "postgres";
-
-            var builder = new NpgsqlConnectionStringBuilder
-            {
-                Host = uri.Host,
-                Port = uri.Port > 0 ? uri.Port : 5432,
-                Username = username,
-                Password = password,
-                Database = database,
-                SslMode = SslMode.Require,
-                Pooling = true
-            };
-            return builder.ConnectionString;
+            trimmed = trimmed[1..^1].Trim();
         }
-        return trimmed;
+
+        string? rest = null;
+        if (trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            rest = trimmed["postgresql://".Length..];
+        else if (trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase))
+            rest = trimmed["postgres://".Length..];
+
+        if (rest is null)
+            return trimmed;
+
+        // Remove optional query string (?sslmode=...)
+        var qIdx = rest.IndexOf('?');
+        if (qIdx >= 0) rest = rest[..qIdx];
+
+        // Use the LAST '@' so passwords containing '@' work without URL-encoding
+        var atIdx = rest.LastIndexOf('@');
+        if (atIdx < 0)
+            throw new FormatException("DATABASE_URL is missing '@' between credentials and host.");
+
+        var userInfo = rest[..atIdx];
+        var hostPart = rest[(atIdx + 1)..];
+
+        var colonIdx = userInfo.IndexOf(':');
+        var username = colonIdx >= 0 ? userInfo[..colonIdx] : userInfo;
+        var password = colonIdx >= 0 ? userInfo[(colonIdx + 1)..] : string.Empty;
+
+        // Decode percent-encoding only if valid (handles both raw & URL-encoded passwords)
+        username = SafeUnescape(username);
+        password = SafeUnescape(password);
+
+        // Strip accidental square brackets around password like [MyPass]
+        if (password.Length >= 2 && password.StartsWith('[') && password.EndsWith(']'))
+        {
+            password = password[1..^1];
+        }
+
+        var slashIdx = hostPart.IndexOf('/');
+        var hostAndPort = slashIdx >= 0 ? hostPart[..slashIdx] : hostPart;
+        var database = slashIdx >= 0 ? hostPart[(slashIdx + 1)..].TrimStart('/') : "postgres";
+        if (string.IsNullOrWhiteSpace(database)) database = "postgres";
+
+        var portIdx = hostAndPort.LastIndexOf(':');
+        var host = portIdx >= 0 ? hostAndPort[..portIdx] : hostAndPort;
+        var port = 5432;
+        if (portIdx >= 0 && int.TryParse(hostAndPort[(portIdx + 1)..], out var parsedPort) && parsedPort > 0)
+        {
+            port = parsedPort;
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder
+        {
+            Host = host,
+            Port = port,
+            Username = username,
+            Password = password,
+            Database = database,
+            SslMode = SslMode.Require,
+            Pooling = true
+        };
+        return builder.ConnectionString;
+    }
+
+    private static string SafeUnescape(string value)
+    {
+        try { return Uri.UnescapeDataString(value); }
+        catch { return value; }
     }
 
     private NpgsqlConnection OpenConnection()
