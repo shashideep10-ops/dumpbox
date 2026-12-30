@@ -1,10 +1,14 @@
-const CACHE_NAME = 'dumpbox-shell-v1';
+const CACHE_NAME = 'dumpbox-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/app.js',
   '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
   '/icons/icon.svg'
 ];
 
