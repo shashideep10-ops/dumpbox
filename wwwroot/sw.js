@@ -1,15 +1,15 @@
-const CACHE_NAME = 'dumpbox-shell-v3';
+const CACHE_NAME = 'dumpbox-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/app.js',
+  '/favicon.ico',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon.svg'
+  '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
