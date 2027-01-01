@@ -20,6 +20,6 @@ jobs:
           fi
           TARGET="${APP_URL%/}/health"
           echo "Pinging $TARGET ..."
-          curl -fsS --max-time 60 "$TARGET"
+          curl -fsSI --max-time 60 "$TARGET"
           echo ""
           echo "Keep-alive ping succeeded."

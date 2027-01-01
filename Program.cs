@@ -99,23 +99,32 @@ app.Use(async (context, next) =>
 
 // ─── Health & Auth ──────────────────────────────────────────────────────────
 
-app.MapGet("/health", (string? db, IDatabaseService database) =>
+app.MapMethods("/health", new[] { "GET", "HEAD" }, (HttpContext ctx, string? db, IDatabaseService database) =>
 {
-    if (string.Equals(db, "1", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(db, "true", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(db, "yes", StringComparison.OrdinalIgnoreCase))
+    var checkDb = string.Equals(db, "1", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(db, "true", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(db, "yes", StringComparison.OrdinalIgnoreCase);
+
+    var isHead = HttpMethods.IsHead(ctx.Request.Method);
+
+    if (checkDb)
     {
         try
         {
             var stats = database.GetStats();
-            return Results.Ok(new { status = "ok", db = "ok", totalItems = stats.TotalItems });
+            return isHead
+                ? Results.Ok()
+                : Results.Ok(new { status = "ok", db = "ok", totalItems = stats.TotalItems });
         }
         catch (Exception ex)
         {
-            return Results.Json(new { status = "degraded", db = "error", error = ex.Message }, statusCode: 503);
+            return isHead
+                ? Results.StatusCode(503)
+                : Results.Json(new { status = "degraded", db = "error", error = ex.Message }, statusCode: 503);
         }
     }
-    return Results.Ok(new { status = "ok" });
+
+    return isHead ? Results.Ok() : Results.Ok(new { status = "ok" });
 });
 
 app.MapGet("/api/auth/status", (HttpContext ctx, AuthService auth) =>
